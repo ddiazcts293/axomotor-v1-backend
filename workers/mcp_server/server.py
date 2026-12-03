@@ -1,4 +1,3 @@
-import logging
 from datetime import datetime
 from typing import Annotated, Any, Optional
 from uuid import UUID
@@ -6,6 +5,7 @@ from uuid import UUID
 from mcp.server.mcpserver import MCPServer
 from pydantic import Field
 
+from utils.logger import get_logger
 from .client import ApiError, api_request
 from .config import settings
 from .media import build_form, prepare_file
@@ -16,6 +16,7 @@ from .schemas import (
     IncidentComments,
     IncidentDescription,
     IncidentStatusName,
+    EnumFieldName,
     Latitude,
     Limit,
     Longitude,
@@ -31,20 +32,22 @@ from .utils import (
     shape_media,
     shape_profile,
     shape_service,
-    shape_trip,
     shape_trip_detail,
     shape_vehicle,
+    TRIP_STATUS_DICT,
+    VEHICLE_TYPE_DICT,
+    VEHICLE_STATUS_DICT,
+    VEHICLE_SERVICE_STATUS_DICT,
+    EVENT_CATEGORY_DICT,
+    SEVERITY_LEVEL_DICT,
+    PRIORITY_LEVEL_DICT,
+    INCIDENT_STATUS_DICT,
+    MEDIA_TYPE_DICT,
 )
 
 # Configuración de logger
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s - %(levelname)s: %(message)s",
-    datefmt="%Y-%m-%d %H:%M:%S"
-)
-
-logger = logging.getLogger(__name__)
+logger = get_logger()
 
 # Ruta del catálogo de códigos, relativa a /api/v1 (no incluir ese prefijo)
 CODES_PATH = "/codes/"
@@ -60,7 +63,6 @@ mcp = MCPServer(
 )
 
 # Herramientas de lectura
-
 
 @mcp.tool()
 async def get_my_profile(telegram_user_id: TelegramId) -> dict[str, Any]:
@@ -89,7 +91,7 @@ async def list_my_trips(
             "offset": offset,
         },
     )
-    return shape_list(result, shape_trip)
+    return shape_list(result, shape_trip_detail)
 
 
 @mcp.tool()
@@ -184,6 +186,38 @@ async def list_incident_codes(
     return shape_list(result, shape_code)
 
 
+@mcp.tool()
+def get_enum_values(
+    telegram_user_id: TelegramId,
+    enum_field: Annotated[EnumFieldName, Field(description="Filtra por modelo y campo.")],
+) -> dict[str, str]:
+    """
+    Obtiene un diccionario de los valores y traducciones para los campos que aceptan valores ENUM.
+    Úsalo antes de solicitar un valor para un campo de opciones definidas.
+    """
+    match enum_field:
+        case "VEHICLE_TYPE":
+            return VEHICLE_TYPE_DICT
+        case "VEHICLE_STATUS":
+            return VEHICLE_STATUS_DICT
+        case "TRIP_STATUS":
+            return TRIP_STATUS_DICT
+        case "INCIDENT_CATEGORY":
+            return EVENT_CATEGORY_DICT
+        case "INCIDENT_SEVERITY":
+            return SEVERITY_LEVEL_DICT
+        case "INCIDENT_PRIORITY":
+            return PRIORITY_LEVEL_DICT
+        case "INCIDENT_STATUS":
+            return INCIDENT_STATUS_DICT
+        case "SERVICE_STATUS":
+            return VEHICLE_SERVICE_STATUS_DICT
+        case "MEDIA_TYPE":
+            return MEDIA_TYPE_DICT
+        case _:
+            { }
+
+
 # Herramientas de escritura
 
 
@@ -198,7 +232,7 @@ async def update_trip_status(
     result = await api_request(
         "PUT", f"/trips/{trip_id}", telegram_user_id, json={"status": status}
     )
-    return shape_trip(result.data)
+    return shape_trip_detail(result.data)
 
 
 @mcp.tool()
@@ -207,7 +241,6 @@ async def create_incident(
     trip_id: Annotated[UUID, Field(description="Identificador del viaje donde ocurrió la incidencia.")],
     code: IncidentCodeValue,
     description: IncidentDescription,
-    comments: Optional[IncidentComments] = None,
     latitude: Optional[Latitude] = None,
     longitude: Optional[Longitude] = None,
     related_incident_id: Annotated[
@@ -224,7 +257,6 @@ async def create_incident(
         "trip_id": str(trip_id),
         "code": code,
         "description": description,
-        "comments": comments,
         "latitude": latitude,
         "longitude": longitude,
         "related_incident_id": str(related_incident_id) if related_incident_id else None,
@@ -241,13 +273,12 @@ async def update_incident(
     incident_id: Annotated[UUID, Field(description="Identificador de la incidencia.")],
     code: Optional[IncidentCodeValue] = None,
     description: Optional[IncidentDescription] = None,
-    comments: Optional[IncidentComments] = None,
 ) -> dict[str, Any]:
     """Corrige el código, la descripción o los comentarios de una incidencia que registró el conductor.
     No se puede modificar una incidencia ya cerrada."""
     body = {
         key: value
-        for key, value in {"code": code, "description": description, "comments": comments}.items()
+        for key, value in {"code": code, "description": description}.items()
         if value is not None
     }
     if not body:

@@ -12,6 +12,12 @@ TelegramId = Annotated[
 Limit = Annotated[int, Field(ge=1, le=25, description="Máximo de resultados a devolver (1 a 25).")]
 Offset = Annotated[int, Field(ge=0, description="Resultados que se omiten al inicio, para paginar.")]
 
+EnumFieldName = Literal[
+    "VEHICLE_TYPE", "VEHICLE_STATUS", "TRIP_STATUS", "INCIDENT_CATEGORY",
+    "INCIDENT_SEVERITY", "INCIDENT_PRIORITY", "INCIDENT_STATUS",
+    "SERVICE_STATUS", "MEDIA_TYPE",
+]
+
 TripStatusName = Literal[
     "PLANNED", "DELAYED", "ON_ROUTE", "AT_BASE", "STOPPED",
     "FINISHED", "CANCELLED", "ABORTED", "GPS_SIGNAL_LOST",
