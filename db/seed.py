@@ -20,9 +20,12 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 INITIAL_CATALOG: list[dict] = [
-    # Evento de vehículos
+    # Eventos de vehículos
+    {"code": "VE_DEV_STATS", "type": EventType.vehicle, "category": EventCategory.device, "severity": SeverityLevel.info, "description": "Actualización de estado de dispositivo"},
     {"code": "VE_DEV_RESET", "type": EventType.vehicle, "category": EventCategory.device, "severity": SeverityLevel.info, "description": "Reinicio de dispositivo"},
+    {"code": "VE_DEV_CONTD", "type": EventType.vehicle, "category": EventCategory.device, "severity": SeverityLevel.info, "description": "Dispositivo conectado"},
     {"code": "VE_DEV_DISCD", "type": EventType.vehicle, "category": EventCategory.device, "severity": SeverityLevel.low, "description": "Dispositivo desconectado"},
+    {"code": "VE_DEV_ERROR", "type": EventType.vehicle, "category": EventCategory.device, "severity": SeverityLevel.medium, "description": "Error de dispositivo"},
     {"code": "VE_DEV_TAMPR", "type": EventType.vehicle, "category": EventCategory.device, "severity": SeverityLevel.critical, "description": "Manipulación detectada"},
     {"code": "VE_VID_STOPD", "type": EventType.vehicle, "category": EventCategory.device, "severity": SeverityLevel.info, "description": "Grabación de video detenida"},
     {"code": "VE_VID_START", "type": EventType.vehicle, "category": EventCategory.device, "severity": SeverityLevel.info, "description": "Grabación de video iniciada"},
@@ -31,12 +34,12 @@ INITIAL_CATALOG: list[dict] = [
     {"code": "VE_BAT_CRTCL", "type": EventType.vehicle, "category": EventCategory.device, "severity": SeverityLevel.medium, "description": "Nivel crítico de batería"},
     {"code": "VE_STOR_FULL", "type": EventType.vehicle, "category": EventCategory.device, "severity": SeverityLevel.high, "description": "Almacenamiento lleno"},
     {"code": "VE_STOR_FAIL", "type": EventType.vehicle, "category": EventCategory.device, "severity": SeverityLevel.high, "description": "Fallo de almacenamiento"},
+    {"code": "VE_SEN_STATS", "type": EventType.vehicle, "category": EventCategory.device, "severity": SeverityLevel.info, "description": "Actualización de estado de sensor"},
     {"code": "VE_MOV_START", "type": EventType.vehicle, "category": EventCategory.sensor, "severity": SeverityLevel.info, "description": "Desplazamiento del vehículo iniciado"},
     {"code": "VE_MOV_STOPD", "type": EventType.vehicle, "category": EventCategory.sensor, "severity": SeverityLevel.info, "description": "Desplazamiento del vehículo terminado"},
     {"code": "VE_PARKG_DET", "type": EventType.vehicle, "category": EventCategory.sensor, "severity": SeverityLevel.info, "description": "Vehículo estacionado"},
     {"code": "VE_ACTIV_DET", "type": EventType.vehicle, "category": EventCategory.sensor, "severity": SeverityLevel.info, "description": "Actividad dentro del vehículo detectada"},
     {"code": "VE_IMPCT_DET", "type": EventType.vehicle, "category": EventCategory.sensor, "severity": SeverityLevel.medium, "description": "Impacto detectado"},
-    {"code": "VE_SHOCK_DET", "type": EventType.vehicle, "category": EventCategory.sensor, "severity": SeverityLevel.low, "description": "Sacudida leve detectada"},
     {"code": "VE_HARSH_ACC", "type": EventType.vehicle, "category": EventCategory.sensor, "severity": SeverityLevel.low, "description": "Aceleración brusca detectada"},
     {"code": "VE_HARSH_BRK", "type": EventType.vehicle, "category": EventCategory.sensor, "severity": SeverityLevel.low, "description": "Frenado brusco detectado"},
     {"code": "VE_HARSH_COR", "type": EventType.vehicle, "category": EventCategory.sensor, "severity": SeverityLevel.low, "description": "Giro brusco detectado"},

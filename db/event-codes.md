@@ -26,8 +26,11 @@ mantén sincronizadas estas tablas y la respuesta `EventCodeResponse` de la API.
 
 | Código         | Severidad  | Descripción |
 | -------------- | ---------- | ----------- |
+| `VE_DEV_STATS` | `info`     | Actualización de estado de dispositivo |
 | `VE_DEV_RESET` | `info`     | Reinicio de dispositivo |
+| `VE_DEV_CONTD` | `info`     | Dispositivo conectado |
 | `VE_DEV_DISCD` | `low`      | Dispositivo desconectado |
+| `VE_DEV_ERROR` | `medium`   | Error de dispositivo |
 | `VE_DEV_TAMPR` | `critical` | Manipulación detectada |
 | `VE_VID_STOPD` | `info`     | Grabación de video detenida |
 | `VE_VID_START` | `info`     | Grabación de video iniciada |
@@ -41,12 +44,12 @@ mantén sincronizadas estas tablas y la respuesta `EventCodeResponse` de la API.
 
 | Código         | Severidad | Descripción |
 | -------------- | --------- | ----------- |
+| `VE_SEN_STATS` | `info`    | Actualización de estado de sensor |
 | `VE_MOV_START` | `info`    | Desplazamiento del vehículo iniciado |
 | `VE_MOV_STOPD` | `info`    | Desplazamiento del vehículo terminado |
 | `VE_PARKG_DET` | `info`    | Vehículo estacionado |
 | `VE_ACTIV_DET` | `info`    | Actividad dentro del vehículo detectada |
 | `VE_IMPCT_DET` | `medium`  | Impacto detectado |
-| `VE_SHOCK_DET` | `low`     | Sacudida leve detectada |
 | `VE_HARSH_ACC` | `low`     | Aceleración brusca detectada |
 | `VE_HARSH_BRK` | `low`     | Frenado brusco detectado |
 | `VE_HARSH_COR` | `low`     | Giro brusco detectado |
