@@ -29,6 +29,12 @@ USER_SPECS = [
     ("hvalenzuela", "Héctor", "Valenzuela", UserRole.driver, None),
 ]
 
+# IDs de Telegram fijos para probar el bot y el servidor MCP (deben ser únicos)
+TELEGRAM_IDS = {
+    "Panky": 5123456789,
+    "jmedina": 5987654321,
+}
+
 LICENSE_CLASSES = [
     LicenseClass.B, LicenseClass.B, LicenseClass.B,
     LicenseClass.C, LicenseClass.C,
@@ -115,6 +121,7 @@ def seed_drivers(session: Session, ctx: SeedContext) -> None:
         ctx.drivers.append(
             Driver(
                 user_id=user.user_id,
+                telegram_user_id=TELEGRAM_IDS.get(user.username),
                 license_number=f"BC{ctx.rng.randint(10_000_000, 99_999_999)}",
                 license_class=ctx.rng.choice(LICENSE_CLASSES),
                 license_iss_date=issued,

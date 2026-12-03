@@ -3,8 +3,9 @@ from datetime import datetime, date, timezone
 from typing import Optional, List, TYPE_CHECKING
 
 import sqlalchemy as sa
-from sqlmodel import SQLModel, Field, Relationship
+from sqlmodel import SQLModel, Field, Relationship, Column
 from models.enums import LicenseClass
+from sqlalchemy import BigInteger
 
 if TYPE_CHECKING:
     from models.user import User
@@ -40,4 +41,8 @@ class Driver(SQLModel, table=True):
     linking_tokens: List['LinkingToken'] = Relationship(
         back_populates='driver',
         sa_relationship_kwargs={'cascade': 'all, delete-orphan'}
+    )
+    telegram_user_id: Optional[int] = Field(
+        default=None,
+        sa_column=Column(BigInteger, unique=True, nullable=True),
     )

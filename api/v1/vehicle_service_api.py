@@ -12,10 +12,12 @@ from api.v1.common import (
     commit_or_409,
     get_or_404,
     paginate,
+    get_driver_profile,
+    is_driver,
 )
-from api.v1.dependencies import get_current_user
+from api.v1.dependencies import get_current_user, get_web_or_bot_user
 from db.database import get_session
-from models import User, Vehicle, VehicleService
+from models import User, Vehicle, VehicleService, Trip
 from models.enums import VehicleServiceStatus
 from schemas.vehicle_service import (
     VehicleServiceCreate,
@@ -70,10 +72,17 @@ def get_services(
     from_date: Optional[datetime] = Query(default=None, description="Fecha y hora mínima de realización, inclusive."),
     to_date: Optional[datetime] = Query(default=None, description="Fecha y hora máxima de realización, inclusive."),
     session: Session = Depends(get_session),
-    _current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_web_or_bot_user),
 ) -> list[VehicleService]:
     statement = select(VehicleService)
 
+    if is_driver(current_user):
+        driver = get_driver_profile(session, current_user)
+        statement = statement.where(
+            col(VehicleService.vehicle_id).in_(
+                select(Trip.vehicle_id).where(Trip.driver_id == driver.driver_id)
+            )
+        )
     if vehicle_id is not None:
         statement = statement.where(VehicleService.vehicle_id == vehicle_id)
     if service_status is not None:

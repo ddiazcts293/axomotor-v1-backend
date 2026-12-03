@@ -4,6 +4,8 @@ from fastapi import Depends, HTTPException, Query, Response, status
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, SQLModel, func, select
 
+from models import Driver, User, UserRole
+
 
 class Pagination:
     def __init__(
@@ -50,3 +52,12 @@ def commit_or_409(session: Session, detail: str) -> None:
     except IntegrityError:
         session.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, detail) from None
+
+def is_driver(user: User) -> bool:
+    return user.role == UserRole.driver
+
+def get_driver_profile(session: Session, user: User) -> Driver:
+    driver = session.exec(select(Driver).where(Driver.user_id == user.user_id)).first()
+    if driver is None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "User is not registered as driver")
+    return driver

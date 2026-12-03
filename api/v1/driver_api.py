@@ -13,7 +13,7 @@ from api.v1.common import (
     get_or_404,
     paginate
 )
-from api.v1.dependencies import get_current_user
+from api.v1.dependencies import get_current_user, get_web_or_bot_user
 from db.database import get_session
 from models import Driver, User, UserRole, LicenseClass
 from schemas.driver import (
@@ -89,6 +89,26 @@ def get_drivers(
         )
 
     return paginate(session, statement, page, response)
+
+@router.get(
+    "/me",
+    response_model=DriverResponse,
+    summary="Consultar mi perfil de conductor",
+    description="Devuelve el perfil del conductor autenticado, con el resumen de su usuario.",
+)
+def get_my_driver(
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_web_or_bot_user),
+) -> Driver:
+    statement = (
+        select(Driver)
+        .where(Driver.user_id == current_user.user_id)
+        .options(joinedload(Driver.user))  # type: ignore
+    )
+    driver = session.exec(statement).first()
+    if driver is None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "User is not registered as driver")
+    return driver
 
 @router.get(
     "/{driver_id}",

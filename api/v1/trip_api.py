@@ -12,8 +12,10 @@ from api.v1.common import (
     commit_or_409,
     get_or_404,
     paginate,
+    get_driver_profile,
+    is_driver,
 )
-from api.v1.dependencies import get_current_user
+from api.v1.dependencies import get_current_user, get_web_or_bot_user
 from db.database import get_session
 from models import Driver, KnownLocation, Trip, User, Vehicle
 from models.enums import TripStatus
@@ -28,7 +30,11 @@ router = APIRouter()
 
 CONFLICT_DETAIL = "The trip could not be saved due to a conflicting or invalid reference"
 FINISHED_STATUSES = {TripStatus.finished, TripStatus.cancelled, TripStatus.aborted}
-
+# Estados que un conductor puede asignar (ajustable)
+DRIVER_ALLOWED_STATUSES = {
+    TripStatus.on_route, TripStatus.stopped, TripStatus.at_base,
+    TripStatus.finished, TripStatus.cancelled, TripStatus.aborted,
+}
 
 def _check_references(session: Session, trip_data: TripCreate | TripUpdate) -> None:
     references = (
@@ -109,10 +115,13 @@ def get_trips(
     from_date: Optional[datetime] = Query(default=None, description="Fecha mínima de salida, inclusive."),
     to_date: Optional[datetime] = Query(default=None, description="Fecha máxima de salida, inclusive."),
     session: Session = Depends(get_session),
-    _current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_web_or_bot_user),
 ) -> list[Trip]:
     statement = select(Trip)
 
+    if is_driver(current_user):
+        driver = get_driver_profile(session, current_user)
+        statement = statement.where(Trip.driver_id == driver.driver_id)
     if vehicle_id is not None:
         statement = statement.where(Trip.vehicle_id == vehicle_id)
     if driver_id is not None:
@@ -127,6 +136,7 @@ def get_trips(
         statement = statement.where(Trip.departure_date >= from_date)
     if to_date is not None:
         statement = statement.where(Trip.departure_date <= to_date)
+    
 
     statement = statement \
         .order_by(col(Trip.departure_date).desc()) \
@@ -149,7 +159,7 @@ def get_trips(
 def get_trip(
     trip_id: Annotated[UUID, Path(description="UUID del viaje.")],
     session: Session = Depends(get_session),
-    _current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_web_or_bot_user),
 ) -> Trip:
     statement = (
         select(Trip)
@@ -163,6 +173,11 @@ def get_trip(
     )
 
     trip = session.exec(statement).first()
+
+    if trip is not None and is_driver(current_user):
+        driver = get_driver_profile(session, current_user)
+        if trip.driver_id != driver.driver_id:
+            trip = None
 
     if trip is None:
         raise HTTPException(
@@ -182,9 +197,20 @@ def update_trip(
     trip_id: Annotated[UUID, Path(description="UUID del viaje que se desea actualizar.")],
     trip_data: TripUpdate,
     session: Session = Depends(get_session),
-    _current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_web_or_bot_user),
 ) -> Trip:
     trip = get_or_404(session, Trip, trip_id, "Trip")
+
+    if is_driver(current_user):
+        driver = get_driver_profile(session, current_user)
+        if trip.driver_id != driver.driver_id:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Trip not found")
+        if set(trip_data.model_dump(exclude_unset=True)) - {"status"}:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Drivers can only update the trip status")
+        if trip.status in FINISHED_STATUSES:
+            raise HTTPException(status.HTTP_409_CONFLICT, "The trip is already closed")
+        if trip_data.status is not None and trip_data.status not in DRIVER_ALLOWED_STATUSES:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Drivers cannot set this status")
 
     _check_references(session, trip_data)
 

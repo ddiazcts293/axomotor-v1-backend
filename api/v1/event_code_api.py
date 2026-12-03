@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlmodel import Session, col, select
 
 from api.v1.common import PaginationDep, paginate
-from api.v1.dependencies import get_current_user
+from api.v1.dependencies import get_web_or_bot_user
 from db.database import get_session
 from models import EventCode, User
 from models.enums import SeverityLevel, EventCategory, EventType
@@ -24,7 +24,7 @@ def get_incident_codes(
     type: Optional[EventType] = Query(default=None, description="Filtra por tipo VEHICLE, INCIDENT o BOTH."),
     is_enabled: Optional[bool] = Query(default=None, description="Filtra códigos habilitados o deshabilitados."),
     session: Session = Depends(get_session),
-    _current_user: User = Depends(get_current_user),
+    _current_user: User = Depends(get_web_or_bot_user),
 ) -> list[EventCode]:
     statement = select(EventCode)
 

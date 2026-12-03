@@ -59,6 +59,7 @@ El catálogo oficial de códigos (60 códigos: 25 de eventos de vehículo y 35 d
 
 - El inicio de sesión distingue mayúsculas: escribe exactamente `Danny` y `Panky`.
 - Correos: `<usuario en minúsculas>@example.com`. Teléfonos ficticios: `+52 664-555-01XX`.
+- IDs de Telegram de prueba: Panky → 5123456789 y jmedina → 5987654321, para probar el bot y el servidor MCP con los encabezados X-Bot-API-Key y X-Telegram-User-Id. Se configuran en TELEGRAM_IDS (users.py).
 
 > Si el repositorio es público, considera quitar esta sección o cambiar las contraseñas.
 

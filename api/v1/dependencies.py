@@ -14,6 +14,14 @@ oauth2_scheme = OAuth2PasswordBearer(
     tokenUrl="/api/v1/auth/token",
     refreshUrl="/api/v1/auth/refresh",
 )
+
+# Esquema que no falla si falta el token (para dependencias que aceptan token o API key)
+oauth2_scheme_optional = OAuth2PasswordBearer(
+    tokenUrl="/api/v1/auth/token",
+    refreshUrl="/api/v1/auth/refresh",
+    auto_error=False,
+)
+
 mqtt_consumer_key_header = APIKeyHeader(name="X-MQTT-Consumer-API-Key", auto_error=False)
 bot_key_header = APIKeyHeader(name="X-Bot-API-Key", auto_error=False)
 
@@ -33,7 +41,7 @@ def verify_bot(
     api_key: Annotated[str | None, Security(bot_key_header)]
 ) -> bool:
     if not api_key or settings.X_BOT_API_KEY is None or \
-        secrets.compare_digest(api_key, settings.X_BOT_API_KEY):
+        not secrets.compare_digest(api_key, settings.X_BOT_API_KEY):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Could not validate API Key"
@@ -114,8 +122,16 @@ def get_user_from_telegram_id(
             detail="Missing X-Telegram-User-Id header"
         )
 
+    try:
+        telegram_user_id = int(x_telegram_user_id)
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid X-Telegram-User-Id header"
+        ) from None
+
     driver = session.exec(
-        select(Driver).where(Driver.telegram_user_id == x_telegram_user_id)
+        select(Driver).where(Driver.telegram_user_id == telegram_user_id)
     ).first()
 
     if not driver or not driver.user:
@@ -124,19 +140,23 @@ def get_user_from_telegram_id(
             detail="No user is associated with this Telegram User Id"
         )
 
-    if not driver.user.is_enabled:
+    user = driver.user
+    if not user.is_enabled:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Inactive user"
         )
+    if user.role != UserRole.driver:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="User must be registered as driver"
+        )
 
-    user = driver.user
-    user.role = UserRole.driver
     return user
 
 def get_web_or_bot_user(
     session: Annotated[Session, Depends(get_session)],
-    token: Annotated[str | None, Depends(oauth2_scheme)] = None,
+    token: Annotated[str | None, Depends(oauth2_scheme_optional)] = None,
     bot_api_key: Annotated[str | None, Security(bot_key_header)] = None,
     x_telegram_user_id: Annotated[
         str | None,
@@ -159,7 +179,7 @@ def get_web_or_bot_user(
 
 def get_user_or_service(
     session: Annotated[Session, Depends(get_session)],
-    token: Annotated[str | None, Depends(oauth2_scheme)] = None,
+    token: Annotated[str | None, Depends(oauth2_scheme_optional)] = None,
     mqtt_api_key: Annotated[str | None, Security(mqtt_consumer_key_header)] = None,
     bot_api_key: Annotated[str | None, Security(bot_key_header)] = None,
     x_telegram_user_id: Annotated[

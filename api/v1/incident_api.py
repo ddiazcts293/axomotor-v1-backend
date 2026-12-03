@@ -13,12 +13,15 @@ from api.v1.common import (
     commit_or_409,
     get_or_404,
     paginate,
+    get_driver_profile,
+    is_driver,
 )
-from api.v1.dependencies import get_current_user
+from api.v1.dependencies import get_current_user, get_web_or_bot_user
 from db.database import get_session
 from models import (
     Incident,
     EventCode,
+    EventType,
     Trip,
     User,
     IncidentStatus,
@@ -35,6 +38,15 @@ router = APIRouter()
 
 CONFLICT_DETAIL = "The incident could not be saved due to a conflicting or invalid reference"
 CLOSING_STATUSES = {IncidentStatus.closed, IncidentStatus.discarded}
+DRIVER_EDITABLE_FIELDS = {"code", "description", "comments"}
+
+def _get_incident_code(session: Session, code: str) -> EventCode:
+    event_code = get_or_404(session, EventCode, code, "Incident code")
+    if event_code.type not in (EventType.incident, EventType.both) or not event_code.is_enabled:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY, "The code is not an enabled incident code"
+        )
+    return event_code
 
 
 def _stamp_status_timestamps(
@@ -60,12 +72,25 @@ def _stamp_status_timestamps(
 def register_incident(
     incident_data: IncidentCreate,
     session: Session = Depends(get_session),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_web_or_bot_user),
 ) -> Incident:
-    get_or_404(session, Trip, incident_data.trip_id, "Trip")
-    get_or_404(session, EventCode, incident_data.code, "Incident code")
+    trip = get_or_404(session, Trip, incident_data.trip_id, "Trip")
+    related = None
     if incident_data.related_incident_id is not None:
-        get_or_404(session, Incident, incident_data.related_incident_id, "Related incident")
+        related = get_or_404(session, Incident, incident_data.related_incident_id, "Related incident")
+
+    if is_driver(current_user):
+        driver = get_driver_profile(session, current_user)
+        if trip.driver_id != driver.driver_id:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Trip not found")
+        if incident_data.status not in (None, IncidentStatus.open):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Drivers can only register open incidents")
+        if related is not None and related.trip_id != trip.trip_id:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY, "The related incident must belong to the same trip"
+            )
+
+    _get_incident_code(session, incident_data.code)
 
     data = incident_data.model_dump(
         exclude={"latitude", "longitude", "has_position"},
@@ -107,9 +132,15 @@ def get_incidents(
     from_date: Optional[datetime] = Query(default=None, description="Fecha y hora mínima de registro, inclusive."),
     to_date: Optional[datetime] = Query(default=None, description="Fecha y hora máxima de registro, inclusive."),
     session: Session = Depends(get_session),
-    _current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_web_or_bot_user),
 ) -> list[Incident]:
     statement = select(Incident)
+
+    if is_driver(current_user):
+        driver = get_driver_profile(session, current_user)
+        statement = statement.where(
+            col(Incident.trip_id).in_(select(Trip.trip_id).where(Trip.driver_id == driver.driver_id))
+        )
 
     if trip_id is not None:
         statement = statement.where(Incident.trip_id == trip_id)
@@ -141,7 +172,7 @@ def get_incidents(
 def get_incident(
     incident_id: Annotated[UUID, Path(description="UUID del incidente.")],
     session: Session = Depends(get_session),
-    _current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_web_or_bot_user),
 ) -> Incident:
     statement = (
         select(Incident)
@@ -156,6 +187,11 @@ def get_incident(
     )
 
     incident = session.exec(statement).first()
+
+    if incident is not None and is_driver(current_user):
+        driver = get_driver_profile(session, current_user)
+        if incident.trip.driver_id != driver.driver_id:
+            incident = None
 
     if incident is None:
         raise HTTPException(
@@ -175,12 +211,28 @@ def update_incident(
     incident_id: Annotated[UUID, Path(description="UUID del incidente que se desea actualizar.")],
     incident_data: IncidentUpdate,
     session: Session = Depends(get_session),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_web_or_bot_user),
 ) -> Incident:
     incident = get_or_404(session, Incident, incident_id, "Incident")
 
+    if is_driver(current_user):
+        driver = get_driver_profile(session, current_user)
+        trip = session.get(Trip, incident.trip_id)
+        if (
+            incident.created_by_id != current_user.user_id
+            or trip is None
+            or trip.driver_id != driver.driver_id
+        ):
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Incident not found")
+        if set(incident_data.model_dump(exclude_unset=True)) - DRIVER_EDITABLE_FIELDS:
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN, "Drivers can only edit the code, description and comments"
+            )
+        if incident.status in CLOSING_STATUSES:
+            raise HTTPException(status.HTTP_409_CONFLICT, "The incident is already closed")
+
     if incident_data.code is not None:
-        get_or_404(session, EventCode, incident_data.code, "Incident code")
+        _get_incident_code(session, incident_data.code)
     if incident_data.related_incident_id is not None:
         if incident_data.related_incident_id == incident_id:
             raise HTTPException(
