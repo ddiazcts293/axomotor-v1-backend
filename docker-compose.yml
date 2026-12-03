@@ -42,7 +42,7 @@ services:
     ports:
       - "1883:1883"
     volumes:
-      - ./mosquitto/config:/mosquitto/config:Z
+      - ./mosquitto/config:/mosquitto/config:z
 
   adminer:
     image: adminer
