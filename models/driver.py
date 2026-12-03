@@ -17,7 +17,6 @@ class Driver(SQLModel, table=True):
 
     driver_id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     user_id: uuid.UUID = Field(foreign_key='users.user_id', index=True, unique=True)
-    telegram_user_id: Optional[int] = Field(default=None)
     license_number: str = Field(index=True, max_length=20)
     license_class: LicenseClass
     license_iss_date: date

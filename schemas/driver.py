@@ -93,7 +93,7 @@ class DriverResponse(SQLModel):
     model_config = {"from_attributes": True}
 
 class LinkCreateResponse(SQLModel):
-    token: str = Field(max_length=60, description="Token temporal para vincular la cuenta con el bot.")
+    token: str = Field(exclude=True)
     created_at: datetime = Field(description="Fecha y hora de emisión del token.")
 
     @computed_field(description="Fecha y hora de expiración del token de vinculación.")
@@ -104,8 +104,8 @@ class LinkCreateResponse(SQLModel):
     @computed_field(description="Enlace profundo para iniciar el bot con el token de vinculación.")
     @property
     def url(self) -> str:
-        return f"https://t.me/{settings.TELEGRAM_BOT_USERNAME}?start={self.token}"
+        return f"https://t.me/{settings.TELEGRAM_BOT_USERNAME}?start=link_{self.token}"
 
-class DriverLink(SQLModel):
+class Redeem(SQLModel):
     token: str = Field(max_length=60, description="Token de vinculación vigente emitido por la API.")
     telegram_user_id: int = Field(description="Identificador numérico de la cuenta de Telegram.")
